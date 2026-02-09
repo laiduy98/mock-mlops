@@ -1,0 +1,100 @@
+# DVC Pipeline for Customer Churn Prediction
+# This file defines the ML pipeline stages and their dependencies
+
+stages:
+  # Stage 1: Data preprocessing
+  preprocess:
+    cmd: uv run python -m test_cookie.dataset
+      --train-input-path data/raw/train.csv
+      --test-input-path data/raw/test.csv
+      --output-dir data/processed
+    deps:
+      - data/raw/train.csv
+      - data/raw/test.csv
+      - test_cookie/dataset.py
+    params:
+      - model.random_state
+    outs:
+      - data/processed/train_features.csv
+      - data/processed/train_target.csv
+      - data/processed/test_features.csv
+      - data/processed/test_target.csv
+
+  # Stage 2: Feature engineering
+  features:
+    cmd: uv run python -m test_cookie.features
+      --input-dir data/processed
+      --output-dir data/processed/features
+    deps:
+      - data/processed/train_features.csv
+      - data/processed/train_target.csv
+      - data/processed/test_features.csv
+      - data/processed/test_target.csv
+      - test_cookie/features.py
+    params:
+      - data.scale_features
+      - data.create_derived_features
+    outs:
+      - data/processed/features/train_features.csv
+      - data/processed/features/train_target.csv
+      - data/processed/features/test_features.csv
+      - data/processed/features/test_target.csv
+      - data/processed/features/scaler.pkl
+
+  # Stage 3: Model training
+  train:
+    cmd: uv run python -m test_cookie.modeling.train
+      --train-features-path data/processed/features/train_features.csv
+      --train-labels-path data/processed/features/train_target.csv
+      --test-features-path data/processed/features/test_features.csv
+      --test-labels-path data/processed/features/test_target.csv
+      --model-output-path models/xgboost_model.json
+    deps:
+      - data/processed/features/train_features.csv
+      - data/processed/features/train_target.csv
+      - data/processed/features/test_features.csv
+      - data/processed/features/test_target.csv
+      - test_cookie/modeling/train.py
+    params:
+      - model.*
+      - mlflow.*
+    metrics:
+      - metrics/train_metrics.json:
+          cache: false
+      - metrics/test_metrics.json:
+          cache: false
+    outs:
+      - models/xgboost_model.json
+
+  # Stage 4: Model evaluation (separate from training for clarity)
+  evaluate:
+    cmd: uv run python -m test_cookie.modeling.evaluate
+      --model-path models/xgboost_model.json
+      --test-features-path data/processed/features/test_features.csv
+      --test-labels-path data/processed/features/test_target.csv
+      --output-dir reports/evaluation
+    deps:
+      - models/xgboost_model.json
+      - data/processed/features/test_features.csv
+      - data/processed/features/test_target.csv
+      - test_cookie/modeling/evaluate.py
+    metrics:
+      - reports/evaluation/metrics.json:
+          cache: false
+    outs:
+      - reports/evaluation/confusion_matrix.png
+      - reports/evaluation/classification_report.txt
+      - reports/evaluation/roc_curve.png
+
+  # Stage 5: Model inference (prediction on new data)
+  predict:
+    cmd: uv run python -m test_cookie.modeling.predict
+      --features-path data/processed/features/test_features.csv
+      --model-path models/xgboost_model.json
+      --predictions-path data/processed/predictions.csv
+    deps:
+      - models/xgboost_model.json
+      - data/processed/features/test_features.csv
+      - test_cookie/modeling/predict.py
+    outs:
+      - data/processed/predictions.csv

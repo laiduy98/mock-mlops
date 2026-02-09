@@ -1,0 +1,54 @@
+# DVC ignore file - patterns for files NOT to track with DVC
+# Add files that should be tracked by Git instead, or are temporary/cached
+
+# Virtual environments
+.venv/
+venv/
+__pycache__/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Documentation
+docs/_build/
+site/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
+
+# MLflow runs (tracked by MLflow, not DVC)
+mlruns/
+
+# Model artifacts (can be tracked by DVC, but usually ignore local experiments)
+models/*.pkl
+models/*.joblib
+
+# Data cache
+.dvc/cache
+
+# Logs
+*.log
+
+# Temporary files
+tmp/
+temp/
+*.tmp
